@@ -1,0 +1,21 @@
+Source: xh
+Section: utils
+Priority: optional
+Maintainer: Dario Griffo <dariogriffo@gmail.com>
+Build-Depends: debhelper-compat (= 13), wget, ca-certificates
+Standards-Version: 4.6.2
+Homepage: https://github.com/ducaale/xh
+Rules-Requires-Root: no
+
+Package: xh
+Architecture: amd64 arm64 armhf
+Depends: ${misc:Depends}, ${xh:Depends}
+Description: Friendly and fast tool for sending HTTP requests
+ xh reimplements as much as possible the design of HTTPie, a more ergonomic
+ and friendly frontend for curl, with a focus on improved performance.
+ It's not a curl frontend itself, however.
+ .
+ This package carries the latest upstream release with the same name and
+ file layout as the xh package in the Debian and Ubuntu archives: the xh
+ command, the xhs symlink (xh with https as the default scheme), the man
+ page and bash, zsh and fish completions.

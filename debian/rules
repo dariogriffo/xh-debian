@@ -1,0 +1,65 @@
+#!/usr/bin/make -f
+DEB_HOST_ARCH ?= $(shell dpkg-architecture -qDEB_HOST_ARCH)
+XH_VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/[-~].*//')
+
+# Upstream's release tarball per arch, and its measured Depends (see
+# build_debian.sh): amd64 and arm64 are static musl binaries, armhf links
+# glibc (floor 2.16).
+ifeq ($(DEB_HOST_ARCH),amd64)
+XH_TRIPLE := x86_64-unknown-linux-musl
+XH_DEPENDS :=
+else ifeq ($(DEB_HOST_ARCH),arm64)
+XH_TRIPLE := aarch64-unknown-linux-musl
+XH_DEPENDS :=
+else ifeq ($(DEB_HOST_ARCH),armhf)
+XH_TRIPLE := arm-unknown-linux-gnueabihf
+XH_DEPENDS := libc6 (>= 2.16), libgcc-s1 (>= 4.2)
+endif
+XH_RELEASE := xh-v$(XH_VERSION)-$(XH_TRIPLE)
+PKG := debian/xh
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+override_dh_auto_build:
+	@[ -n "$(XH_TRIPLE)" ] || { echo "Unsupported architecture: $(DEB_HOST_ARCH)"; exit 1; }
+	echo "Downloading $(XH_RELEASE).tar.gz..."
+	wget -q "https://github.com/ducaale/xh/releases/download/v$(XH_VERSION)/$(XH_RELEASE).tar.gz"
+	tar -xzf "$(XH_RELEASE).tar.gz"
+	rm -f "$(XH_RELEASE).tar.gz"
+	for f in xh doc/xh.1 doc/CHANGELOG.md completions/xh.bash completions/_xh completions/xh.fish; do \
+		[ -f "$(XH_RELEASE)/$$f" ] || { echo "Unexpected tarball layout: $(XH_RELEASE)/$$f not found"; exit 1; }; \
+	done
+
+# Same layout as Debian's own xh: /usr/bin/xh plus the xhs symlink, the man
+# page with an xhs.1 link, and bash, zsh and fish completions.
+override_dh_auto_install:
+	install -D -m 755 "$(XH_RELEASE)/xh" $(PKG)/usr/bin/xh
+	ln -s xh $(PKG)/usr/bin/xhs
+	install -D -m 644 "$(XH_RELEASE)/doc/xh.1" $(PKG)/usr/share/man/man1/xh.1
+	ln -s xh.1 $(PKG)/usr/share/man/man1/xhs.1
+	install -D -m 644 "$(XH_RELEASE)/completions/xh.bash" $(PKG)/usr/share/bash-completion/completions/xh
+	install -D -m 644 "$(XH_RELEASE)/completions/_xh" $(PKG)/usr/share/zsh/vendor-completions/_xh
+	install -D -m 644 "$(XH_RELEASE)/completions/xh.fish" $(PKG)/usr/share/fish/vendor_completions.d/xh.fish
+
+override_dh_installchangelogs:
+	dh_installchangelogs "$(XH_RELEASE)/doc/CHANGELOG.md"
+
+override_dh_auto_test:
+
+override_dh_auto_clean:
+	rm -rf xh-v*-*-linux-* || true
+
+override_dh_gencontrol:
+	dh_gencontrol -- -Vxh:Depends="$(XH_DEPENDS)"
+
+# Prebuilt upstream binary: keep it as shipped
+override_dh_strip:
+
+override_dh_dwz:
+
+override_dh_shlibdeps:
+
+override_dh_makeshlibs:
